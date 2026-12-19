@@ -2,7 +2,7 @@
 // the smoke suite: pretty URLs (/about → about.html) and the rules in
 // out/_headers, so CSP and caching are exercised before deploy, not after.
 //
-//   node scripts/serve-out.mjs [port]      # default 3000 (allowed by r2-cors.json)
+//   node scripts/serve-out.mjs [port]      # default 3000
 
 import { createServer } from 'node:http';
 import { existsSync, readFileSync, statSync } from 'node:fs';
@@ -21,6 +21,7 @@ const TYPES = {
   '.png': 'image/png',
   '.ico': 'image/x-icon',
   '.wasm': 'application/wasm',
+  '.gz': 'application/gzip',
   '.ttf': 'font/ttf',
   '.woff2': 'font/woff2',
   '.xml': 'application/xml',

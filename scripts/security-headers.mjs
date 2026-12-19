@@ -25,8 +25,8 @@
 //
 // COOP same-origin + COEP require-corp make every page cross-origin isolated,
 // which is what exposes SharedArrayBuffer to the multi-threaded FFmpeg core.
-// Every subresource is same-origin except the core, which is fetched with CORS
-// (the bucket already allows it), so nothing needs a CORP header.
+// Every subresource is same-origin by default (including the staged FFmpeg
+// cores under /ffmpeg/), so nothing needs CORS or a CORP header.
 
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, writeFileSync, statSync } from 'node:fs';
@@ -36,7 +36,7 @@ const OUT = join(process.cwd(), 'out');
 
 function originOf(name) {
   const base = process.env[name];
-  if (!base) return null;
+  if (!base || base.startsWith('/')) return null;
   try {
     return new URL(base).origin;
   } catch {
@@ -154,8 +154,10 @@ function headersFile() {
 /offline-pack.json
   Cache-Control: no-cache
 
-# Content-hashed by Next.js: safe to cache forever.
+# Content-hashed by Next.js or versioned by package: safe to cache forever.
 /_next/static/*
+  Cache-Control: public, max-age=31536000, immutable
+/ffmpeg/*
   Cache-Control: public, max-age=31536000, immutable
 
 # Stable names (not content-hashed), so cache for a day and revalidate in the
@@ -167,12 +169,6 @@ function headersFile() {
 /fonts/*
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 `;
-}
-
-if (!originOf('NEXT_PUBLIC_FFMPEG_BASE_URL')) {
-  console.warn(
-    '[security-headers] NEXT_PUBLIC_FFMPEG_BASE_URL is unset: the CSP will not allow the FFmpeg core.',
-  );
 }
 
 let pages = 0;

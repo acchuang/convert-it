@@ -256,7 +256,7 @@
     "improvement15": "PWA support with manifest and app icons",
     "improvement16": "Deduplicated FFmpeg progress tracking and MIME-type logic across video/audio conversion",
     "improvement17": "Unit test suite covering converters, job management, and i18n",
-    "improvement18": "Self-hosted FFmpeg core on Cloudflare R2 — no third-party CDN in the conversion path",
+    "improvement18": "Self-hosted FFmpeg core on Cloudflare Pages — no third-party CDN in the conversion path",
     "improvement19": "No theme or language flash on first paint",
     "improvement20": "Works with browser storage blocked — theme, language, and history degrade instead of crashing",
     "improvement21": "Browser smoke suite that checks the downloaded bytes, not just that the UI turned green",

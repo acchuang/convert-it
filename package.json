@@ -12,8 +12,11 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "predev": "node scripts/stage-ffmpeg.mjs",
     "build": "next build",
+    "prebuild": "node scripts/stage-ffmpeg.mjs",
     "postbuild": "node scripts/security-headers.mjs && node scripts/build-sw.mjs",
+    "stage-ffmpeg": "node scripts/stage-ffmpeg.mjs",
     "start": "next start",
     "lint": "next lint",
     "format": "prettier --write .",
@@ -61,6 +64,8 @@
     "yaml": "^2.8.3"
   },
   "devDependencies": {
+    "@ffmpeg/core": "0.12.10",
+    "@ffmpeg/core-mt": "0.12.10",
     "@tesseract.js-data/chi_sim": "^1.0.0",
     "@tesseract.js-data/chi_tra": "^1.0.0",
     "@tesseract.js-data/deu": "^1.0.0",

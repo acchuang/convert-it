@@ -52,7 +52,7 @@ const version = hash.digest('hex').slice(0, 12);
 const mediaOrigins = [
   ...new Set(
     [process.env.NEXT_PUBLIC_FFMPEG_BASE_URL, process.env.NEXT_PUBLIC_FFMPEG_MT_BASE_URL]
-      .filter(Boolean)
+      .filter((base) => base && !base.startsWith('/'))
       .map((base) => new URL(base).origin),
   ),
 ];

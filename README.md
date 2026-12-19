@@ -32,7 +32,7 @@ A bold, modern web app for converting files between popular formats — entirely
 - **Accessibility**: ARIA labels, focus-visible rings, reduced-motion support
 - **Error boundary** — caught errors show a fallback UI instead of a white screen
 - **No analytics, no tracking scripts, no cookies** — the only things stored on your device are your theme and language preferences
-- **Client-side conversion** — your files never leave your browser. The only network traffic is the app itself plus a one-time ~31MB FFmpeg engine download (self-hosted on R2) the first time you convert video or audio.
+- **Client-side conversion** — your files never leave your browser. The only network traffic is the app itself plus a one-time ~10.5MB gzipped FFmpeg engine download (self-hosted same-origin on Cloudflare Pages) the first time you convert video or audio.
 
 ## Design
 
@@ -46,16 +46,16 @@ A bold, modern web app for converting files between popular formats — entirely
 git clone https://github.com/acchuang/convert-it.git
 cd convert-it
 npm install
-cp .env.example .env.local   # then point NEXT_PUBLIC_FFMPEG_BASE_URL at your FFmpeg core host
 npm run dev
 ```
 
 Open [http://localhost:3000](http://localhost:3000).
 
-`NEXT_PUBLIC_FFMPEG_BASE_URL` must serve `ffmpeg-core.js` and `ffmpeg-core.wasm` from
-`@ffmpeg/core@0.12.10/dist/umd`, with CORS allowing this app's origin. Video and audio
-conversion throws without it; everything else works. It is inlined at build time, so
-changing it requires a rebuild.
+`predev` and `prebuild` run `scripts/stage-ffmpeg.mjs`, which verifies and stages both
+`@ffmpeg/core` and `@ffmpeg/core-mt` from `node_modules` into `public/ffmpeg/` (gzipped
+`.wasm.gz` so each file fits under Cloudflare Pages' 25 MiB limit). No `.env.local` is
+required. Optional `NEXT_PUBLIC_FFMPEG_BASE_URL` and `NEXT_PUBLIC_FFMPEG_MT_BASE_URL`
+overrides are in `.env.example`.
 
 ## Build for Production
 
@@ -77,19 +77,18 @@ pushing alone builds nothing on Cloudflare's side. Pushing to `main` runs
 | `CLOUDFLARE_API_TOKEN`  | API token with **Account → Cloudflare Pages → Edit** |
 | `CLOUDFLARE_ACCOUNT_ID` | `d583c243261fbfe8d012005d5b59bfeb`                   |
 
-To deploy by hand, build with `NEXT_PUBLIC_FFMPEG_BASE_URL` set — it is inlined at build
-time, and a build without it ships an app whose audio/video conversion throws:
+To deploy by hand:
 
 ```bash
-NEXT_PUBLIC_FFMPEG_BASE_URL=https://cdn.oilygold.xyz/ffmpeg-core/0.12.10 npm run build
+npm run build
 npx wrangler pages deploy out --project-name convert-it --branch main
 ```
 
 ## Smoke Test
 
 `npm test` covers the converters in isolation; the smoke run drives one pair per engine
-through the real UI in a real browser and checks the downloaded bytes. Needs a dev server
-running and `NEXT_PUBLIC_FFMPEG_BASE_URL` set, or the two ffmpeg pairs fail.
+through the real UI in a real browser and checks the downloaded bytes. Build and serve
+`out/` first so the staged FFmpeg cores and `out/_headers` match production:
 
 ```bash
 npm run fixtures   # writes .smoke-fixtures/ (once)
@@ -103,52 +102,38 @@ run at a deployed build with `SMOKE_URL=https://… npm run smoke`.
 
 ## Hosting the FFmpeg Core
 
-The FFmpeg core is ~31MB, which is over Cloudflare Pages' 25MiB per-file limit, so it
-cannot live in `public/`. It is self-hosted on R2 instead — a third-party CDN would be
-both a single point of failure and an unsigned-wasm supply-chain risk. To reprovision:
+Each uncompressed FFmpeg core (`ffmpeg-core.wasm`) is ~31 MB, which exceeds Cloudflare
+Pages' 25 MiB per-file limit. Instead of using a separate R2 bucket or third-party CDN,
+[`scripts/stage-ffmpeg.mjs`](scripts/stage-ffmpeg.mjs) stages both `@ffmpeg/core@0.12.10`
+and `@ffmpeg/core-mt@0.12.10` from `devDependencies` into `public/ffmpeg/` (gitignored):
 
-```bash
-npm install --no-save @ffmpeg/core@0.12.10
-npx wrangler r2 bucket create convert-it-assets
-npx wrangler r2 object put convert-it-assets/ffmpeg-core/0.12.10/ffmpeg-core.js --file node_modules/@ffmpeg/core/dist/umd/ffmpeg-core.js --content-type text/javascript --remote
-npx wrangler r2 object put convert-it-assets/ffmpeg-core/0.12.10/ffmpeg-core.wasm --file node_modules/@ffmpeg/core/dist/umd/ffmpeg-core.wasm --content-type application/wasm --remote
-npx wrangler r2 bucket cors set convert-it-assets --file r2-cors.json
-```
+- `.js` files are copied verbatim.
+- Each `ffmpeg-core.wasm` is gzip-compressed at level 9 into `ffmpeg-core.wasm.gz`
+  (~10–11 MiB, well under Pages' 25 MiB limit).
+- Every source file is checked against `FFMPEG_CORE_SHA256` / `FFMPEG_CORE_MT_SHA256`
+  in [`lib/audio-video-converters.ts`](lib/audio-video-converters.ts) before staging.
+- At runtime, the browser fetches the `.wasm.gz` file same-origin, decompresses it via
+  `DecompressionStream('gzip')`, and checks the SHA-256 of the uncompressed bytes before
+  creating a `blob:` URL for the worker.
 
-Then attach a custom domain — the `*.r2.dev` URL is rate-limited and unsuitable for
-production. The zone ID is on the Cloudflare dashboard under the zone's Overview tab:
-
-```bash
-npx wrangler r2 bucket domain add convert-it-assets --domain cdn.oilygold.xyz --zone-id <zone-id>
-```
-
-Finally point `NEXT_PUBLIC_FFMPEG_BASE_URL` at the new domain in [`ci.yml`](.github/workflows/ci.yml),
-which is where the deployed build gets it. It is inlined at build time, so this needs a redeploy
-to take effect.
+`predev` and `prebuild` run `scripts/stage-ffmpeg.mjs` automatically; you can also run
+`npm run stage-ffmpeg` manually.
 
 ### Multi-threaded core
 
 Every page is cross-origin isolated (COOP + COEP in `out/_headers`), so browsers can run
-`@ffmpeg/core-mt`, which encodes video 2–3× faster on a 4-core machine. The app uses it
-when `NEXT_PUBLIC_FFMPEG_MT_BASE_URL` is set and the device qualifies (isolated, 4+ cores,
-4+ GB where the browser reports memory), and falls back to the single-threaded core if it
-fails to load or crashes.
+`@ffmpeg/core-mt`, which encodes video 2–3× faster on a 4-core machine. Both cores are
+staged by default; the app uses `@ffmpeg/core-mt` when the device qualifies (isolated,
+4+ cores, 4+ GB where the browser reports memory), and falls back to the single-threaded
+core if it fails to load or crashes. CI runs `SMOKE_EXPECT_MT=1` so a silent fallback
+fails the build. Set `NEXT_PUBLIC_FFMPEG_MT_BASE_URL=''` at build time to disable it.
 
-To put it on the CDN, run the **Upload multi-threaded FFmpeg core** workflow
-([`upload-ffmpeg-mt.yml`](.github/workflows/upload-ffmpeg-mt.yml)) once from the Actions tab.
-It checks the npm package against the hashes the app pins, uploads the three files to
-`convert-it-assets/ffmpeg-core-mt/0.12.10/` (their own directory, since the names clash with
-the single-threaded core's), and checks the CDN serves them. Its API token needs R2 edit
-permission as well as Pages.
+### Upgrading `@ffmpeg/core`
 
-After that, CI turns it on by itself: before the build,
-[`scripts/check-ffmpeg-mt.mjs`](scripts/check-ffmpeg-mt.mjs) checks that the CDN serves the
-files with CORS and the pinned hashes. If it does, the build gets
-`NEXT_PUBLIC_FFMPEG_MT_BASE_URL` and the smoke suite runs with `SMOKE_EXPECT_MT=1`, so a silent
-fallback to the single-threaded core fails CI. If it doesn't, the site builds single-threaded.
-
-Allowed origins live in [`r2-cors.json`](r2-cors.json) — a new deploy origin must be added
-there and reapplied, or the core fetch fails in the browser while still working locally.
+1. Bump the pinned exact versions of `@ffmpeg/core` and `@ffmpeg/core-mt` in `devDependencies`.
+2. Update `FFMPEG_CORE_SHA256`, `FFMPEG_CORE_MT_SHA256`, `DEFAULT_FFMPEG_BASE_URL`, and
+   `DEFAULT_FFMPEG_MT_BASE_URL` in `lib/audio-video-converters.ts`.
+3. Run `npm run stage-ffmpeg`, `npm test`, and `SMOKE_EXPECT_MT=1 npm run smoke`.
 
 ## Tech Stack
 
@@ -162,7 +147,7 @@ there and reapplied, or the core fetch fails in the browser while still working 
 - **libheif-js** for HEIC decode, native `createImageBitmap` for AVIF decode
 - **In-house XLSX reader/writer** (`lib/xlsx.ts`, on jszip + fast-xml-parser) for Excel read/write
 - **JSZip** for batch downloads, ePub generation, and multi-page PDF image zips
-- **Cloudflare Pages** for static hosting, **R2** for the self-hosted FFmpeg core — no analytics or tracking scripts
+- **Cloudflare Pages** for static hosting (including gzipped FFmpeg cores) — no analytics or tracking scripts
 
 ## Adding More Formats
 

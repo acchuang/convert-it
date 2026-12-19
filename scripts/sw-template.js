@@ -9,8 +9,9 @@
  *  - /wasm, /fonts, /icons, /ocr: stale-while-revalidate, cached on first use, so a
  *    conversion that worked once keeps working offline without a first visit
  *    downloading 20 MB of engines the person may never use.
- *  - FFmpeg cores (versioned CDN URLs): cache-first. The app still checks their
- *    SHA-256 on every load, so a cached copy gets the same integrity check.
+ *  - FFmpeg cores (versioned same-origin /ffmpeg/* paths, or external URL
+ *    overrides): cache-first. The app still checks their SHA-256 on every
+ *    load, so a cached copy gets the same integrity check.
  *  - Navigations: network-first; offline, the cached page, or a redirect to
  *    the home converter for pages never visited.
  *  - "offline-pack" message: caches everything, for people who want the whole
@@ -200,7 +201,9 @@ self.addEventListener('fetch', (event) => {
 
   if (url.origin === self.location.origin) {
     if (request.mode === 'navigate') return event.respondWith(navigate(request));
-    if (url.pathname.startsWith('/_next/static/')) return event.respondWith(cacheFirst(request));
+    if (url.pathname.startsWith('/_next/static/') || url.pathname.startsWith('/ffmpeg/')) {
+      return event.respondWith(cacheFirst(request));
+    }
     if (/^\/(wasm|fonts|icons|ocr)\//.test(url.pathname) || url.pathname === '/manifest.json') {
       return event.respondWith(staleWhileRevalidate(request));
     }

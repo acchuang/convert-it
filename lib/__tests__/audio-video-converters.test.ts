@@ -2,6 +2,7 @@ import { afterEach, describe, it, expect, vi } from 'vitest';
 import { getTargetFormats } from '@/lib/converters';
 import {
   buildFfmpegArgs,
+  capMtThreads,
   trimArgs,
   createLogWatcher,
   FFMPEG_CORE_SHA256,
@@ -19,17 +20,15 @@ describe('VIDEO_CONVERSIONS includes webp', () => {
   }
 });
 
-// The core is self-hosted, so an unset base URL must fail loudly here rather than
-// letting ffmpeg.wasm fall back to a third-party CDN. The variable is inlined at
-// module load, so each test unsets it and imports a fresh copy: whatever the
-// surrounding environment has set (CI builds with the real CDN URL) must not
-// turn this into a 31 MB download.
-describe('missing NEXT_PUBLIC_FFMPEG_BASE_URL', () => {
+// An explicitly empty base URL must fail loudly here rather than letting
+// ffmpeg.wasm fall back to a third-party CDN. The variable is inlined at
+// module load, so each test overrides it and imports a fresh copy.
+describe('empty NEXT_PUBLIC_FFMPEG_BASE_URL', () => {
   const file = new File(['not really a video'], 'clip.mp4', { type: 'video/mp4' });
 
   async function loadUnconfigured() {
     vi.resetModules();
-    vi.stubEnv('NEXT_PUBLIC_FFMPEG_BASE_URL', undefined);
+    vi.stubEnv('NEXT_PUBLIC_FFMPEG_BASE_URL', '');
     return import('@/lib/audio-video-converters');
   }
 
@@ -152,10 +151,37 @@ describe('FFmpeg core integrity', () => {
   });
 });
 
+describe('capMtThreads', () => {
+  it('inserts filter and input/output thread caps and limits high core counts to 4', () => {
+    const base = ['-i', 'input.webm', '-c:v', 'libx264', '-y', 'output.mp4'];
+    expect(capMtThreads(base, 12)).toEqual([
+      '-filter_threads',
+      '4',
+      '-filter_complex_threads',
+      '4',
+      '-threads',
+      '4',
+      '-i',
+      'input.webm',
+      '-c:v',
+      'libx264',
+      '-threads',
+      '4',
+      '-y',
+      'output.mp4',
+    ]);
+    expect(capMtThreads(base, 2)).toContain('2');
+    expect(capMtThreads(base, 2)[5]).toBe('2');
+    expect(capMtThreads(base, 0)[5]).toBe('1');
+    expect(base).toEqual(['-i', 'input.webm', '-c:v', 'libx264', '-y', 'output.mp4']);
+  });
+});
+
 describe('tampered FFmpeg core', () => {
   it('refuses to run a core whose bytes do not match the pinned hash', async () => {
     vi.resetModules();
     vi.stubEnv('NEXT_PUBLIC_FFMPEG_BASE_URL', 'https://cdn.example/core');
+    vi.stubEnv('NEXT_PUBLIC_FFMPEG_MT_BASE_URL', '');
     const fetchMock = vi.fn(async () => new Response('self.evil = true'));
     vi.stubGlobal('fetch', fetchMock);
     try {
@@ -170,6 +196,151 @@ describe('tampered FFmpeg core', () => {
       vi.unstubAllEnvs();
       vi.resetModules();
     }
+  });
+});
+
+describe('same-origin gzipped FFmpeg core', () => {
+  afterEach(() => {
+    vi.doUnmock('@ffmpeg/ffmpeg');
+    vi.doUnmock('@ffmpeg/util');
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+    vi.resetModules();
+  });
+
+  it('fetches default same-origin .wasm.gz paths when env vars are unset', async () => {
+    vi.resetModules();
+    vi.stubEnv('NEXT_PUBLIC_FFMPEG_BASE_URL', undefined);
+    vi.stubEnv('NEXT_PUBLIC_FFMPEG_MT_BASE_URL', undefined);
+    vi.stubGlobal('crossOriginIsolated', true);
+    vi.spyOn(navigator, 'hardwareConcurrency', 'get').mockReturnValue(8);
+    const { gzipSync } = await import('node:zlib');
+    const fetched: string[] = [];
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        fetched.push(url);
+        const body = url.endsWith('.gz') ? gzipSync(Buffer.from(url)) : Buffer.from(url);
+        return new Response(body);
+      }),
+    );
+    vi.doMock('@ffmpeg/util', () => ({ fetchFile: async () => new Uint8Array([1]) }));
+    vi.doMock('@ffmpeg/ffmpeg', () => ({
+      FFmpeg: class {
+        async load() {}
+        async exec() {
+          return 0;
+        }
+        async writeFile() {}
+        async readFile() {
+          return new Uint8Array([1]);
+        }
+        async deleteFile() {}
+        on() {}
+        off() {}
+        terminate() {}
+      },
+    }));
+
+    const mod = await import('@/lib/audio-video-converters');
+    const pinned: Record<string, Record<string, string>> = {
+      [mod.DEFAULT_FFMPEG_BASE_URL]: mod.FFMPEG_CORE_SHA256,
+      [mod.DEFAULT_FFMPEG_MT_BASE_URL]: mod.FFMPEG_CORE_MT_SHA256,
+    };
+    vi.spyOn(crypto.subtle, 'digest').mockImplementation(async (_alg, data) => {
+      const url = new TextDecoder().decode(data as Uint8Array);
+      const base = url.slice(0, url.lastIndexOf('/'));
+      const rawName = url.slice(base.length + 1).replace(/\.gz$/, '');
+      const hex = pinned[base][rawName];
+      return Uint8Array.from(hex.match(/../g)!, (h) => parseInt(h, 16)).buffer;
+    });
+
+    const blob = await mod.convertAudioVideo(new File(['x'], 'a.mp4'), 'mp4', 'mkv');
+    expect(blob.size).toBeGreaterThan(0);
+    expect(fetched).toContain(`${mod.DEFAULT_FFMPEG_MT_BASE_URL}/ffmpeg-core.wasm.gz`);
+    expect(fetched).toContain(`${mod.DEFAULT_FFMPEG_MT_BASE_URL}/ffmpeg-core.js`);
+    expect(fetched).toContain(`${mod.DEFAULT_FFMPEG_MT_BASE_URL}/ffmpeg-core.worker.js`);
+  });
+
+  it('decompresses real gzipped wasm bytes and rejects tampered gzipped payloads', async () => {
+    vi.resetModules();
+    vi.stubEnv('NEXT_PUBLIC_FFMPEG_BASE_URL', undefined);
+    vi.stubEnv('NEXT_PUBLIC_FFMPEG_MT_BASE_URL', '');
+    vi.stubGlobal('crossOriginIsolated', false);
+    const { gzipSync } = await import('node:zlib');
+    const { createHash } = await import('node:crypto');
+
+    const jsPayload = Buffer.from('good-js');
+    const wasmPayload = Buffer.from('good-wasm');
+    const goodJsHash = createHash('sha256').update(jsPayload).digest('hex');
+    const goodWasmHash = createHash('sha256').update(wasmPayload).digest('hex');
+
+    vi.doMock('@ffmpeg/util', () => ({ fetchFile: async () => new Uint8Array([1]) }));
+    vi.doMock('@ffmpeg/ffmpeg', () => ({
+      FFmpeg: class {
+        async load() {}
+        async exec() {
+          return 0;
+        }
+        async writeFile() {}
+        async readFile() {
+          return new Uint8Array([1]);
+        }
+        async deleteFile() {}
+        on() {}
+        off() {}
+        terminate() {}
+      },
+    }));
+
+    const fetched: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        fetched.push(url);
+        if (url.endsWith('ffmpeg-core.wasm.gz')) {
+          return new Response(gzipSync(wasmPayload));
+        }
+        return new Response(jsPayload);
+      }),
+    );
+
+    const mod = await import('@/lib/audio-video-converters');
+    vi.spyOn(crypto.subtle, 'digest').mockImplementation(async (_alg, data) => {
+      const hex = createHash('sha256')
+        .update(data as Uint8Array)
+        .digest('hex');
+      const mapped =
+        hex === goodJsHash
+          ? mod.FFMPEG_CORE_SHA256['ffmpeg-core.js']
+          : hex === goodWasmHash
+            ? mod.FFMPEG_CORE_SHA256['ffmpeg-core.wasm']
+            : hex;
+      return Uint8Array.from(mapped.match(/../g)!, (h) => parseInt(h, 16)).buffer;
+    });
+
+    await expect(
+      mod.convertAudioVideo(new File(['x'], 'a.mp4'), 'mp4', 'mkv'),
+    ).resolves.toBeInstanceOf(Blob);
+    expect(fetched).toContain(`${mod.DEFAULT_FFMPEG_BASE_URL}/ffmpeg-core.wasm.gz`);
+
+    // Now return tampered gzipped wasm bytes on a fresh module load.
+    vi.resetModules();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        if (url.endsWith('ffmpeg-core.wasm.gz')) {
+          return new Response(gzipSync(Buffer.from('evil-wasm')));
+        }
+        return new Response(jsPayload);
+      }),
+    );
+    const mod2 = await import('@/lib/audio-video-converters');
+    await expect(mod2.convertAudioVideo(new File(['x'], 'a.mp4'), 'mp4', 'mkv')).rejects.toThrow(
+      /ffmpeg-core\.wasm failed its integrity check/,
+    );
   });
 });
 

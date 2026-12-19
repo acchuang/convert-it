@@ -2,8 +2,9 @@ version: 2
 updates:
   # Weekly, grouped, so upgrades arrive as one reviewable PR rather than a
   # stream. After merging anything that touches @jsquash/*, @resvg/resvg-wasm or
-  # @hyzyla/pdfium, run `npm run copy-wasm` (see AGENTS.md); an @ffmpeg/core
-  # bump also needs the R2 upload and new FFMPEG_CORE_SHA256 values.
+  # @hyzyla/pdfium, run `npm run copy-wasm` (see AGENTS.md). An @ffmpeg/core or
+  # @ffmpeg/core-mt bump needs new FFMPEG_CORE_SHA256 / FFMPEG_CORE_MT_SHA256
+  # values and updated DEFAULT_FFMPEG_*_BASE_URL version paths.
   - package-ecosystem: npm
     directory: /
     schedule:

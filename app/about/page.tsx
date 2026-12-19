@@ -47,7 +47,7 @@ const techStack = [
   { labelKey: 'about.techMetadata', val: 'exifr' },
   { labelKey: 'about.techHeif', val: 'libheif-js' },
   { labelKey: 'about.techSheets', val: 'jszip + fast-xml-parser' },
-  { labelKey: 'about.techHosting', val: 'Cloudflare Pages + R2' },
+  { labelKey: 'about.techHosting', val: 'Cloudflare Pages' },
 ];
 
 export default function AboutPage() {

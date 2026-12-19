@@ -6,29 +6,34 @@ import { ConversionError } from './errors';
 import { isCjk, isHangul } from './scripts';
 import { cancelWebCodecs, convertWithWebCodecs } from './webcodecs-converter';
 
-// Self-hosted on R2 rather than unpkg: a third-party CDN is both a single point of
-// failure and an unsigned-wasm supply-chain hole, and Cloudflare Pages rejects files
-// over 25MiB so the 31MB core cannot live in public/. Set this to the R2 custom domain
-// (not the rate-limited *.r2.dev URL) and allow the Pages origin in the bucket's CORS.
-// Inlined at build time by the static export, so a rebuild is needed to change it.
-const FFMPEG_BASE_URL = process.env.NEXT_PUBLIC_FFMPEG_BASE_URL;
+// Self-hosted same-origin on Cloudflare Pages rather than a third-party CDN:
+// a third-party CDN is both a single point of failure and an unsigned-wasm
+// supply-chain risk. Cloudflare Pages rejects files over 25 MiB, so
+// scripts/stage-ffmpeg.mjs gzip-compresses each ~31 MB ffmpeg-core.wasm into
+// ffmpeg-core.wasm.gz (~10-11 MB) under public/ffmpeg/. Same-origin paths fetch
+// .wasm.gz and decompress with DecompressionStream('gzip') before verifying the
+// uncompressed SHA-256. Explicit env vars may still override these paths.
+export const DEFAULT_FFMPEG_BASE_URL = '/ffmpeg/core/0.12.10';
+export const DEFAULT_FFMPEG_MT_BASE_URL = '/ffmpeg/core-mt/0.12.10';
 
-// Optional: where @ffmpeg/core-mt's three files live (same bucket, its own
-// directory, since the file names are the same). Unset, media always runs on
-// the single-threaded core.
-const FFMPEG_MT_BASE_URL = process.env.NEXT_PUBLIC_FFMPEG_MT_BASE_URL;
+const FFMPEG_BASE_URL = process.env.NEXT_PUBLIC_FFMPEG_BASE_URL ?? DEFAULT_FFMPEG_BASE_URL;
 
-// SHA-256 of @ffmpeg/core@0.12.10 dist/umd, the build uploaded to R2. The core
-// is 31 MB of code fetched cross-origin at runtime, so it is checked before it
-// runs: a tampered or swapped file on the CDN fails loudly instead of executing
-// with access to the user's files. After a core upgrade, regenerate with
+// Optional: where @ffmpeg/core-mt's three files live (its own directory, since
+// the file names match the single-threaded core). Set to '' to disable MT and
+// always run the single-threaded core.
+const FFMPEG_MT_BASE_URL = process.env.NEXT_PUBLIC_FFMPEG_MT_BASE_URL ?? DEFAULT_FFMPEG_MT_BASE_URL;
+
+// SHA-256 of @ffmpeg/core@0.12.10 dist/umd, staged by scripts/stage-ffmpeg.mjs.
+// The core is ~31 MB of code fetched at runtime, so it is checked before it
+// runs: a tampered or swapped file fails loudly instead of executing with
+// access to the user's files. After a core upgrade, regenerate with
 // `sha256sum node_modules/@ffmpeg/core/dist/umd/ffmpeg-core.{js,wasm}`.
 export const FFMPEG_CORE_SHA256 = {
   'ffmpeg-core.js': 'b266ab5b952555881dd6310663986994a182acb2b7ff25cf10a25f7a37ac2b21',
   'ffmpeg-core.wasm': '9f57947a5bd530d8f00c5b3f2cb2a3492faa7e5d823315342d6a8656d0a6b7b7',
 } as const;
 
-// Same for @ffmpeg/core-mt@0.12.10 dist/umd (`npm pack @ffmpeg/core-mt@0.12.10`).
+// Same for @ffmpeg/core-mt@0.12.10 dist/umd.
 export const FFMPEG_CORE_MT_SHA256 = {
   'ffmpeg-core.js': '62f5f5f468a37861da12c4581c321bb5ca8ba2f7b776377e08dd2ab72de293f9',
   'ffmpeg-core.wasm': 'be2c97605366b78f3f13e21b52e81a55a79e1f29c133b03a68ec187b1a2ec41a',
@@ -44,10 +49,56 @@ export async function sha256Hex(data: ArrayBuffer): Promise<string> {
 }
 
 /**
- * Fetches one core file, checks it against the pinned hash, and returns a blob:
- * URL of the verified bytes. The worker loads that blob, not the network URL,
- * so what runs is exactly what was checked; there is no second fetch that
- * could return something else.
+ * Decompresses gzipped bytes (e.g. same-origin ffmpeg-core.wasm.gz) into raw
+ * bytes. Non-gzipped payloads pass through unchanged. Reads concurrently with
+ * writing to avoid backpressure deadlock on ~31 MB streams.
+ */
+async function gunzipIfNeeded(data: ArrayBuffer): Promise<ArrayBuffer> {
+  const bytes = new Uint8Array(data);
+  if (bytes.length < 2 || bytes[0] !== 0x1f || bytes[1] !== 0x8b) {
+    return data;
+  }
+  const ds = new DecompressionStream('gzip');
+  const writer = ds.writable.getWriter();
+  const reader = ds.readable.getReader();
+
+  // Write in the background and swallow writer rejections so reader.read()
+  // surfaces any corrupt-stream error cleanly without an unhandled rejection.
+  const writePromise = (async () => {
+    try {
+      await writer.write(bytes);
+      await writer.close();
+    } catch {
+      // Errors propagate through the readable side.
+    }
+  })();
+
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value);
+    total += value.byteLength;
+  }
+  await writePromise;
+
+  const out = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    out.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return out.buffer;
+}
+
+/**
+ * Fetches one core file, decompresses it if gzipped, checks it against the
+ * pinned hash, and returns a blob: URL of the verified bytes. Same-origin
+ * builds fetch `.wasm.gz` so each file fits under Cloudflare Pages' 25 MiB
+ * limit. The worker loads that blob, not the network URL, so what runs is
+ * exactly what was checked; there is no second fetch that could return
+ * something else.
  */
 async function verifiedBlobUrl(
   base: string,
@@ -55,9 +106,10 @@ async function verifiedBlobUrl(
   expected: string,
   type: string,
 ): Promise<string> {
-  const res = await fetch(`${base}/${name}`);
-  if (!res.ok) throw new Error(`${name}: HTTP ${res.status}`);
-  const data = await res.arrayBuffer();
+  const remoteName = name.endsWith('.wasm') && base.startsWith('/') ? `${name}.gz` : name;
+  const res = await fetch(`${base}/${remoteName}`);
+  if (!res.ok) throw new Error(`${remoteName}: HTTP ${res.status}`);
+  const data = await gunzipIfNeeded(await res.arrayBuffer());
   if ((await sha256Hex(data)) !== expected) {
     throw new Error(`${name} failed its integrity check — refusing to run it`);
   }
@@ -540,6 +592,33 @@ async function runMedia(
 /** FFmpeg ran to completion and reported failure: the input's fault, not the core's. */
 class FfmpegExitError extends Error {}
 
+/**
+ * Caps FFmpeg thread counts for `@ffmpeg/core-mt@0.12.10`.
+ * The bundled MT core has a hardcoded `pthreadPoolSize = 32`. On 12+ core
+ * CPUs, unconstrained decoder + encoder + filter threads exceed 32 and
+ * deadlock Emscripten's `pthread_create`.
+ */
+export function capMtThreads(args: string[], cores: number): string[] {
+  const threads = String(Math.min(Math.max(1, Math.floor(cores)), 4));
+  const out = [...args];
+  const yIndex = out.lastIndexOf('-y');
+  if (yIndex !== -1) out.splice(yIndex, 0, '-threads', threads);
+  const iIndex = out.indexOf('-i');
+  if (iIndex !== -1) {
+    out.splice(
+      iIndex,
+      0,
+      '-filter_threads',
+      threads,
+      '-filter_complex_threads',
+      threads,
+      '-threads',
+      threads,
+    );
+  }
+  return out;
+}
+
 async function execOnce(
   ff: FFmpeg,
   file: File,
@@ -556,8 +635,9 @@ async function execOnce(
   try {
     await prepareSubtitles(ff, settings);
     const args = buildFfmpegArgs(sourceExt, targetExt, inputName, outputName, settings);
+    const execArgs = ffmpegMode === 'mt' ? capMtThreads(args, browserEnv().cores) : args;
     await ff.writeFile(inputName, await fetchFile(file));
-    const code = await ff.exec(args);
+    const code = await ff.exec(execArgs);
     // A non-zero exit leaves no output file, and readFile's "no such file"
     // told the user nothing. The log tail usually names the actual problem.
     if (code !== 0) {
