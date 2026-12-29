@@ -3,3 +3,5 @@ node_modules/
 .next/
 # Vendored OCR engine (copied by npm run copy-wasm)
 public/ocr/
+# Staged FFmpeg cores (copied by npm run stage-ffmpeg)
+public/ffmpeg/

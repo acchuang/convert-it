@@ -51,35 +51,19 @@ jobs:
       # the user's browser. Dev tooling advisories are handled by Dependabot.
       - run: npm audit --omit=dev --audit-level=high
 
-      # The multi-threaded core (2–3x faster video on 4+ cores) is turned on
-      # only once it's on the CDN, with CORS for the site and the pinned hashes
-      # (the "Upload multi-threaded FFmpeg core" workflow puts it there). Then
-      # the smoke suite must run on it: SMOKE_EXPECT_MT fails on any fallback.
-      # Set after the unit tests, which must not see it.
-      - name: Use the multi-threaded FFmpeg core if it's on the CDN
-        run: |
-          MT=https://cdn.oilygold.xyz/ffmpeg-core-mt/0.12.10
-          if node scripts/check-ffmpeg-mt.mjs "$MT"; then
-            echo "NEXT_PUBLIC_FFMPEG_MT_BASE_URL=$MT" >> "$GITHUB_ENV"
-            echo "SMOKE_EXPECT_MT=1" >> "$GITHUB_ENV"
-          else
-            echo "::notice::Multi-threaded FFmpeg core not on the CDN; building single-threaded only"
-          fi
-
+      # Both single-threaded and multi-threaded FFmpeg cores are staged under
+      # public/ffmpeg/ during prebuild (gzipped .wasm.gz to stay under Pages'
+      # 25 MiB per-file limit), verified against their pinned SHA-256 hashes.
       # postbuild adds the CSP (out/_headers + per-page hashes).
-      # Public CDN URL, inlined into the bundle at build time — not a secret.
-      # Must match the value in the Pages project's env vars; the generated CSP
-      # allows its origin in connect-src. Scoped to this step on purpose: the
-      # unit tests must run without it (they would otherwise hit the real CDN).
       - run: npm run build
-        env:
-          NEXT_PUBLIC_FFMPEG_BASE_URL: https://cdn.oilygold.xyz/ffmpeg-core/0.12.10
 
       # Real codecs in a real browser against the built site with its _headers
-      # applied. Checks the downloaded bytes, and fails on any CSP violation.
-      # Port 3000 is in the R2 bucket's CORS allowlist, so FFmpeg loads from the
-      # production CDN and its pinned hash is checked on every run.
+      # applied. Checks the downloaded bytes, fails on any CSP violation, and
+      # with SMOKE_EXPECT_MT=1 fails if the multi-threaded FFmpeg core falls
+      # back to single-threaded.
       - name: Browser smoke suite
+        env:
+          SMOKE_EXPECT_MT: '1'
         run: |
           npm run fixtures
           node scripts/serve-out.mjs 3000 &
