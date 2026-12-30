@@ -8,9 +8,13 @@
     "home": "← ホーム",
     "language": "言語を選択"
   },
+  "home": {
+    "heading": "ファイル変換、アップロード不要",
+    "description": "HEIC から JPG、MP4 から MP3、PDF からテキスト、CSV から Excel など、多くの形式に対応。変換はブラウザ内で行われるので、ファイルが端末の外に出ることはありません。"
+  },
   "dropzone": {
     "title": "ドラッグ＆ドロップ",
-    "subtitle": "またはクリックして参照",
+    "choose": "ファイルを選択",
     "image": "画像",
     "video": "動画",
     "audio": "音声",

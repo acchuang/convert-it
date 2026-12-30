@@ -31,7 +31,7 @@ export function DragOverlay({ dragCategory }: { dragCategory: string | null }) {
         {dragCategory ? t(`dropzone.${dragCategory}`) : t('dropzone.anywhere')}
       </div>
       <p className="text-sm text-[var(--text-primary)]" style={{ fontFamily: 'var(--font-mono)' }}>
-        {t('dropzone.subtitle')} · {t('dropzone.local')}
+        {t('dropzone.local')}
       </p>
     </motion.div>
   );
@@ -140,10 +140,10 @@ export function DropZone({
               e.stopPropagation(); // the zone's own click would open a second picker
               onBrowse();
             }}
-            className="block mx-auto text-[var(--text-muted)] text-sm mb-4 hover:text-[var(--text-primary)]"
+            className="block mx-auto mt-4 mb-4 px-6 py-3 rounded-lg bg-[var(--accent)] text-[var(--accent-text)] text-sm font-semibold hover:opacity-90 transition-opacity"
             style={{ fontFamily: 'var(--font-mono)' }}
           >
-            {t('dropzone.subtitle')}
+            {t('dropzone.choose')}
           </button>
           <button
             type="button"

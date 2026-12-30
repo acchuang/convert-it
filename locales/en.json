@@ -8,9 +8,13 @@
     "home": "← HOME",
     "language": "Select language"
   },
+  "home": {
+    "heading": "Convert files without uploading them",
+    "description": "HEIC to JPG, MP4 to MP3, PDF to text, CSV to Excel and many more. Your browser does the converting, so your files never leave your device."
+  },
   "dropzone": {
     "title": "DRAG & DROP",
-    "subtitle": "or click to browse",
+    "choose": "Choose files",
     "image": "IMAGE",
     "video": "VIDEO",
     "audio": "AUDIO",

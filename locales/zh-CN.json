@@ -8,9 +8,13 @@
     "home": "← 首页",
     "language": "选择语言"
   },
+  "home": {
+    "heading": "转换文件，无需上传",
+    "description": "HEIC 转 JPG、MP4 转 MP3、PDF 转文本、CSV 转 Excel，还有更多格式。转换在浏览器中完成，文件不会离开你的设备。"
+  },
   "dropzone": {
     "title": "拖放文件",
-    "subtitle": "或点击浏览",
+    "choose": "选择文件",
     "image": "图片",
     "video": "视频",
     "audio": "音频",

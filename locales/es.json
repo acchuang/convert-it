@@ -8,9 +8,13 @@
     "home": "← INICIO",
     "language": "Elegir idioma"
   },
+  "home": {
+    "heading": "Convierte archivos sin subirlos",
+    "description": "HEIC a JPG, MP4 a MP3, PDF a texto, CSV a Excel y muchas más. La conversión se hace en tu navegador, así que tus archivos nunca salen de tu dispositivo."
+  },
   "dropzone": {
     "title": "ARRASTRAR Y SOLTAR",
-    "subtitle": "o haz clic para explorar",
+    "choose": "Elegir archivos",
     "image": "IMAGEN",
     "video": "VIDEO",
     "audio": "AUDIO",
