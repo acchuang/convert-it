@@ -187,21 +187,6 @@
       "complete": "Hecho"
     }
   },
-  "howItWorks": {
-    "heading": "CÓMO FUNCIONA",
-    "step1": {
-      "title": "SOLTAR",
-      "desc": "Arrastra y suelta tus archivos o haz clic para explorar desde tu dispositivo."
-    },
-    "step2": {
-      "title": "SELECCIONAR",
-      "desc": "Elige el formato de destino entre las conversiones disponibles."
-    },
-    "step3": {
-      "title": "CONVERTIR",
-      "desc": "Conversión instantánea en tu navegador. Sin subidas, tus datos nunca salen de tu dispositivo."
-    }
-  },
   "history": {
     "heading": "RECIENTE",
     "clear": "LIMPIAR",
@@ -214,11 +199,6 @@
   },
   "footer": {
     "copyright": "© 2026 Convert-it — Todas las conversiones ocurren en tu navegador",
-    "images": "Imágenes",
-    "video": "Video",
-    "audio": "Audio",
-    "documents": "Documentos",
-    "data": "Datos",
     "github": "GITHUB"
   },
   "about": {
@@ -397,10 +377,6 @@
   },
   "app": {
     "label": "Convertidor de archivos Convert-it"
-  },
-  "status": {
-    "local": "ESTACIÓN LOCAL",
-    "inBrowser": "WebAssembly 100 % en el navegador"
   },
   "stats": {
     "heading": "Tus estadísticas de conversión",

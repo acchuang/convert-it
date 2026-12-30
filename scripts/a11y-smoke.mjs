@@ -84,7 +84,7 @@ try {
       .getByRole('region', { name: 'files' })
       .getByRole('button', { name: 'CLEAR' })
       .click();
-    // The empty page's cards fade in on a stagger: audit them at rest.
+    // The empty page fades back in: audit it at rest.
     await page.waitForTimeout(2000);
     await audit(page, `home, Undo toast (${theme})`);
 

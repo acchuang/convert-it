@@ -187,21 +187,6 @@
       "complete": "Done"
     }
   },
-  "howItWorks": {
-    "heading": "HOW IT WORKS",
-    "step1": {
-      "title": "DROP",
-      "desc": "Drag and drop your files or click to browse from your device."
-    },
-    "step2": {
-      "title": "SELECT",
-      "desc": "Choose the target format from the available conversions."
-    },
-    "step3": {
-      "title": "CONVERT",
-      "desc": "Instant conversion in your browser. No uploads, no data leaves your device."
-    }
-  },
   "history": {
     "heading": "RECENT",
     "clear": "CLEAR",
@@ -214,11 +199,6 @@
   },
   "footer": {
     "copyright": "© 2026 Convert-it — All conversions happen in your browser",
-    "images": "Images",
-    "video": "Video",
-    "audio": "Audio",
-    "documents": "Documents",
-    "data": "Data",
     "github": "GITHUB"
   },
   "about": {
@@ -397,10 +377,6 @@
   },
   "app": {
     "label": "Convert-it file converter"
-  },
-  "status": {
-    "local": "LOCAL WORKSTATION",
-    "inBrowser": "100% in-browser WebAssembly"
   },
   "stats": {
     "heading": "Your conversion stats",

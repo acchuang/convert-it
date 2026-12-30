@@ -299,18 +299,10 @@ export default function ConverterApp({ preferredTarget, intro }: ConverterAppPro
 
           {/* Ambient Privacy & Local Telemetry Status */}
           <div
-            className="flex items-center justify-between px-3.5 py-2 mb-6 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-primary)] text-xs text-[var(--text-muted)]"
+            className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-3.5 py-2 mb-6 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-primary)] text-xs text-[var(--text-muted)]"
             style={{ fontFamily: 'var(--font-mono)' }}
           >
-            <div className="flex items-center gap-2">
-              <span className="inline-block w-2 h-2 rounded-full bg-[var(--accent)]" />
-              <span className="text-[var(--text-primary)] font-semibold tracking-wider">
-                {t('status.local')}
-              </span>
-              <span className="hidden sm:inline text-[var(--text-muted)]">
-                · {t('status.inBrowser')}
-              </span>
-            </div>
+            <span>{t('dropzone.local')}</span>
             {/* Measured, not asserted: the service worker's count (NetworkBadge). */}
             <NetworkBadge />
           </div>
@@ -663,43 +655,6 @@ export default function ConverterApp({ preferredTarget, intro }: ConverterAppPro
             )}
           </AnimatePresence>
 
-          {/* How it works */}
-          {jobs.length === 0 && (
-            <motion.section
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ type: 'spring', stiffness: 100, damping: 20, delay: 0.3 }}
-              className="mt-12 grid grid-cols-1 md:grid-cols-3 gap-4"
-              aria-label={t('howItWorks.heading')}
-            >
-              {[1, 2, 3].map((n, i) => (
-                <motion.div
-                  key={n}
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ type: 'spring', stiffness: 100, damping: 20, delay: 0.3 + i * 0.1 }}
-                  className="bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-2xl p-6 hover:border-[var(--border-hover)] transition-colors"
-                >
-                  <div
-                    style={{ fontFamily: 'var(--font-display)', letterSpacing: '0.08em' }}
-                    className="text-3xl text-[var(--accent-ink)] mb-3"
-                  >
-                    {String(n).padStart(2, '0')}
-                  </div>
-                  <div
-                    style={{ fontFamily: 'var(--font-display)', letterSpacing: '0.08em' }}
-                    className="text-xl text-[var(--text-primary)] mb-2"
-                  >
-                    {t(`howItWorks.step${n}.title`)}
-                  </div>
-                  <p className="text-[var(--text-muted)] text-sm leading-relaxed">
-                    {t(`howItWorks.step${n}.desc`)}
-                  </p>
-                </motion.div>
-              ))}
-            </motion.section>
-          )}
-
           {/* History is always accessible */}
           <HistoryPanel entries={history} onClear={() => setHistory([])} t={t} />
           <StatsPanel t={t} />
@@ -745,13 +700,7 @@ export default function ConverterApp({ preferredTarget, intro }: ConverterAppPro
         </AnimatePresence>
 
         {/* Footer */}
-        <Footer navLabel={t('footer.images')}>
-          <span>{t('footer.images')}</span>
-          <span>{t('footer.video')}</span>
-          <span>{t('footer.audio')}</span>
-          <span>{t('footer.documents')}</span>
-          <span>{t('footer.data')}</span>
-        </Footer>
+        <Footer />
       </ErrorBoundary>
     </main>
   );

@@ -187,21 +187,6 @@
       "complete": "完成"
     }
   },
-  "howItWorks": {
-    "heading": "使用方式",
-    "step1": {
-      "title": "拖放",
-      "desc": "將檔案拖放至此處，或點擊從裝置中瀏覽選擇。"
-    },
-    "step2": {
-      "title": "選擇",
-      "desc": "從可用的轉換選項中選擇目標格式。"
-    },
-    "step3": {
-      "title": "轉換",
-      "desc": "在瀏覽器中即時轉換。無需上傳，資料不會離開您的裝置。"
-    }
-  },
   "history": {
     "heading": "最近記錄",
     "clear": "清除",
@@ -214,11 +199,6 @@
   },
   "footer": {
     "copyright": "© 2026 Convert-it — 所有轉換均在您的瀏覽器中完成",
-    "images": "圖片",
-    "video": "影片",
-    "audio": "音訊",
-    "documents": "文件",
-    "data": "資料",
     "github": "GITHUB"
   },
   "about": {
@@ -397,10 +377,6 @@
   },
   "app": {
     "label": "Convert-it 檔案轉換器"
-  },
-  "status": {
-    "local": "本機工作站",
-    "inBrowser": "100% 瀏覽器內 WebAssembly"
   },
   "stats": {
     "heading": "你的轉換統計",
