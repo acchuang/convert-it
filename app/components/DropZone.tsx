@@ -3,9 +3,7 @@
 import type { DragEvent } from 'react';
 import { motion } from 'framer-motion';
 import { useLocale } from './LocaleProvider';
-import { CATEGORY_COLORS, tint } from './category-colors';
-
-const ALL_CATEGORIES = ['image', 'video', 'audio', 'document', 'data'] as const;
+import { CATEGORY_COLORS } from './category-colors';
 
 /** Full-viewport overlay shown whenever files are dragged over the window. */
 export function DragOverlay({ dragCategory }: { dragCategory: string | null }) {
@@ -31,7 +29,7 @@ export function DragOverlay({ dragCategory }: { dragCategory: string | null }) {
         {dragCategory ? t(`dropzone.${dragCategory}`) : t('dropzone.anywhere')}
       </div>
       <p className="text-sm text-[var(--text-primary)]" style={{ fontFamily: 'var(--font-mono)' }}>
-        {t('dropzone.subtitle')} · {t('dropzone.local')}
+        {t('dropzone.local')}
       </p>
     </motion.div>
   );
@@ -140,10 +138,10 @@ export function DropZone({
               e.stopPropagation(); // the zone's own click would open a second picker
               onBrowse();
             }}
-            className="block mx-auto text-[var(--text-muted)] text-sm mb-4 hover:text-[var(--text-primary)]"
+            className="block mx-auto mt-4 mb-4 px-6 py-3 rounded-lg bg-[var(--accent)] text-[var(--accent-text)] text-sm font-semibold hover:opacity-90 transition-opacity"
             style={{ fontFamily: 'var(--font-mono)' }}
           >
-            {t('dropzone.subtitle')}
+            {t('dropzone.choose')}
           </button>
           <button
             type="button"
@@ -157,27 +155,11 @@ export function DropZone({
             {t('dropzone.folder')}
           </button>
           <p
-            className="text-xs text-[var(--text-muted)] -mt-2 mb-4"
+            className="text-xs text-[var(--text-muted)] -mt-2"
             style={{ fontFamily: 'var(--font-mono)' }}
           >
             {t('dropzone.paste')}
           </p>
-
-          <div className="flex flex-wrap justify-center gap-2">
-            {ALL_CATEGORIES.map((cat) => (
-              <span
-                key={cat}
-                className="px-3 py-1 text-xs rounded-full border font-medium"
-                style={{
-                  borderColor: tint(CATEGORY_COLORS[cat], 25),
-                  color: CATEGORY_COLORS[cat],
-                  fontFamily: 'var(--font-mono)',
-                }}
-              >
-                {t(`dropzone.${cat}`)}
-              </span>
-            ))}
-          </div>
         </div>
       </div>
     </motion.section>

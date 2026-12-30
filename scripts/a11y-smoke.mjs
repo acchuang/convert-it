@@ -34,7 +34,9 @@ async function audit(page, name) {
   results.push({ name, blocking, minor: violations.length - blocking.length });
 }
 
-const settle = (page) => page.waitForTimeout(700); // framer-motion enter animations
+// framer-motion enter animations take about 1.1 s. Text sampled while it is
+// still fading in fails contrast although it passes at rest.
+const settle = (page) => page.waitForTimeout(2000);
 
 const browser = await chromium.launch(launch);
 try {
@@ -84,8 +86,7 @@ try {
       .getByRole('region', { name: 'files' })
       .getByRole('button', { name: 'CLEAR' })
       .click();
-    // The empty page's cards fade in on a stagger: audit them at rest.
-    await page.waitForTimeout(2000);
+    await settle(page);
     await audit(page, `home, Undo toast (${theme})`);
 
     for (const path of ['/about', '/convert/png-to-jpg']) {

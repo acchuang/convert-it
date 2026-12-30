@@ -8,9 +8,13 @@
     "home": "← HOME",
     "language": "Select language"
   },
+  "home": {
+    "heading": "Convert files without uploading them",
+    "description": "HEIC to JPG, MP4 to MP3, PDF to text, CSV to Excel and many more. Your browser does the converting, so your files never leave your device."
+  },
   "dropzone": {
     "title": "DRAG & DROP",
-    "subtitle": "or click to browse",
+    "choose": "Choose files",
     "image": "IMAGE",
     "video": "VIDEO",
     "audio": "AUDIO",
@@ -183,21 +187,6 @@
       "complete": "Done"
     }
   },
-  "howItWorks": {
-    "heading": "HOW IT WORKS",
-    "step1": {
-      "title": "DROP",
-      "desc": "Drag and drop your files or click to browse from your device."
-    },
-    "step2": {
-      "title": "SELECT",
-      "desc": "Choose the target format from the available conversions."
-    },
-    "step3": {
-      "title": "CONVERT",
-      "desc": "Instant conversion in your browser. No uploads, no data leaves your device."
-    }
-  },
   "history": {
     "heading": "RECENT",
     "clear": "CLEAR",
@@ -210,11 +199,6 @@
   },
   "footer": {
     "copyright": "© 2026 Convert-it — All conversions happen in your browser",
-    "images": "Images",
-    "video": "Video",
-    "audio": "Audio",
-    "documents": "Documents",
-    "data": "Data",
     "github": "GITHUB"
   },
   "about": {
@@ -393,10 +377,6 @@
   },
   "app": {
     "label": "Convert-it file converter"
-  },
-  "status": {
-    "local": "LOCAL WORKSTATION",
-    "inBrowser": "100% in-browser WebAssembly"
   },
   "stats": {
     "heading": "Your conversion stats",

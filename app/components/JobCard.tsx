@@ -569,7 +569,7 @@ export function JobCard({
             initial={{ width: 0 }}
             animate={{ width: `${job.progress}%` }}
             transition={{ ease: 'easeOut', duration: 0.2 }}
-            className="h-full bg-[var(--accent)] rounded-full shadow-[0_0_8px_rgba(200,255,0,0.4)]"
+            className="h-full bg-[var(--accent)] rounded-full"
           />
         </div>
       )}

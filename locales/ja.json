@@ -8,9 +8,13 @@
     "home": "← ホーム",
     "language": "言語を選択"
   },
+  "home": {
+    "heading": "ファイル変換、アップロード不要",
+    "description": "HEIC から JPG、MP4 から MP3、PDF からテキスト、CSV から Excel など、多くの形式に対応。変換はブラウザ内で行われるので、ファイルが端末の外に出ることはありません。"
+  },
   "dropzone": {
     "title": "ドラッグ＆ドロップ",
-    "subtitle": "またはクリックして参照",
+    "choose": "ファイルを選択",
     "image": "画像",
     "video": "動画",
     "audio": "音声",
@@ -183,21 +187,6 @@
       "complete": "完了"
     }
   },
-  "howItWorks": {
-    "heading": "使い方",
-    "step1": {
-      "title": "ドロップ",
-      "desc": "ファイルをドラッグ＆ドロップするか、クリックしてデバイスから選択します。"
-    },
-    "step2": {
-      "title": "選択",
-      "desc": "利用可能な変換先からターゲット形式を選びます。"
-    },
-    "step3": {
-      "title": "変換",
-      "desc": "ブラウザで即座に変換。アップロード不要、データは端末から離れません。"
-    }
-  },
   "history": {
     "heading": "最近",
     "clear": "クリア",
@@ -210,11 +199,6 @@
   },
   "footer": {
     "copyright": "© 2026 Convert-it — すべての変換はブラウザ内で行われます",
-    "images": "画像",
-    "video": "動画",
-    "audio": "音声",
-    "documents": "文書",
-    "data": "データ",
     "github": "GITHUB"
   },
   "about": {
@@ -393,10 +377,6 @@
   },
   "app": {
     "label": "Convert-it ファイル変換"
-  },
-  "status": {
-    "local": "ローカル処理",
-    "inBrowser": "ブラウザ内 WebAssembly 100%"
   },
   "stats": {
     "heading": "変換の統計",
